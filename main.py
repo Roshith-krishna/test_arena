@@ -12,7 +12,7 @@ class QuizApp:
         self.db = Database()
         self.root = tk.Tk()
         self.root.title("TEST ARENA")
-        self.root.geometry("1000x700")  # Slightly wider for split screen
+        self.root.geometry("1100x750")  # Slightly wider for split screen and explorer
         self.root.resizable(False, False) # Fixed size for better layout control
         
         # Modern Color Palette
@@ -27,14 +27,17 @@ class QuizApp:
         
         self.root.configure(bg=self.bg_color)
         
-        self.current_user = None
+        self.user = None
         self.current_exam = None
+        self.current_mode = None
         self.questions = []
-        self.user_answers = {}
-        self.start_time = None
         self.current_question_index = 0
-        self.start_time = None
-        self.current_question_index = 0
+        self.user_answers = {}  # index: selected_option
+        self.question_states = {} # index: 'not_visited', 'visited', 'answered'
+        self.score_id = None
+        
+        self.timer_seconds = 0
+        self.timer_running = False
         self.quiz_mode = None
         self.timer_id = None
         
@@ -57,8 +60,8 @@ class QuizApp:
             
             # Set Window Icon
             self.root.iconphoto(False, self.logo_image)
-        except Exception as e:
-            print(f"Logo not found or invalid: {e}")
+        except Exception:
+            # Silently fail if logo not found
             self.logo_image = None
         
         # Configure Frame Styles
@@ -243,7 +246,7 @@ class QuizApp:
                 
             user = self.db.verify_user(username, password)
             if user:
-                self.current_user = user
+                self.user = user
                 # messagebox.showinfo("Success", f"Welcome back, {user['name']}!") # Removed popup for smoother UX
                 self.show_main_menu()
             else:
@@ -458,17 +461,17 @@ class QuizApp:
         tk.Label(logo_frame, text="ARENA", font=('Segoe UI', 16, 'bold'), bg="white", fg=self.primary_color).pack(side=tk.LEFT, padx=(2, 0))
         
         # User Profile Area (Right)
-        if self.current_user: # Safety check
+        if self.user: # Safety check
             user_frame = tk.Frame(nav_bar, bg="white")
             user_frame.pack(side=tk.RIGHT, padx=30)
             
             # Avatar Circle (Simulated)
-            avatar = tk.Label(user_frame, text=self.current_user['name'][0].upper(), 
+            avatar = tk.Label(user_frame, text=self.user['name'][0].upper(), 
                             font=('Segoe UI', 12, 'bold'), bg=self.primary_color, fg="white", 
                             width=3, pady=5)
             # avatar.pack(side=tk.LEFT, padx=(0, 10)) # Simple circle simulation
             
-            tk.Label(user_frame, text=f"Hello, {self.current_user['name'].split()[0]}", font=('Segoe UI', 11, 'bold'), bg="white", fg=self.text_color).pack(side=tk.LEFT, padx=15)
+            tk.Label(user_frame, text=f"Hello, {self.user['name'].split()[0]}", font=('Segoe UI', 11, 'bold'), bg="white", fg=self.text_color).pack(side=tk.LEFT, padx=15)
             
             # Modern Logout Button
             logout_btn = tk.Button(user_frame, text="Logout", font=('Segoe UI', 9, 'bold'), 
@@ -487,41 +490,42 @@ class QuizApp:
         tk.Label(content, text="Select an option below to get started.", font=('Segoe UI', 11), bg=self.bg_color, fg=self.text_light).pack(anchor="w", pady=(0, 30))
         
         # Cards Grid
-        grid_frame = tk.Frame(content, bg=self.bg_color) # Transparent background
-        grid_frame.pack(fill=tk.X)
+        cards_frame = tk.Frame(content, bg=self.bg_color)
+        cards_frame.pack(fill=tk.X)
         
         # Define Cards
         # Card 1: Start Quiz (Blue)
-        c1 = self.create_dashboard_card(grid_frame, 
+        self.create_dashboard_card(cards_frame, 
                                       "Start New Quiz", 
                                       "Choose a subject and challenge yourself with timed exams.", 
                                       self.show_exam_selection,
-                                      self.primary_color, "📝")
-        c1.grid(row=0, column=0, padx=(0, 20), sticky="nsew")
+                                      self.primary_color, "📝").grid(row=0, column=0, padx=(0, 20), sticky="nsew")
         
-        # Card 2: View Scores (Green)
-        c2 = self.create_dashboard_card(grid_frame, 
-                                      "Performance Stats", 
-                                      "Track your progress and review detailed analytics.", 
-                                      self.show_scores,
-                                      "#10b981", "📊") # Emerald Green
-        c2.grid(row=0, column=1, padx=(0, 20), sticky="nsew")
+        # Stats Card
+        self.create_dashboard_card(cards_frame, "Performance Stats", "View your strong & weak areas", 
+                                 self.show_analytics, "#9C27B0", "📊").grid(row=0, column=1, padx=(0, 20), sticky="nsew")
+        
+        # DBMS Explorer Card
+        self.create_dashboard_card(cards_frame, "Database Explorer", "Inspect system tables & data", 
+                                 self.show_db_explorer, "#FF9800", "🗄️").grid(row=0, column=2, padx=(0, 20), sticky="nsew")
+        
+        # History Card
+        self.create_dashboard_card(cards_frame, "Attempt History", "Review your past performance", 
+                                 self.show_history, "#2196F3", "🕰️").grid(row=1, column=0, padx=(0, 20), pady=(20,0), sticky="nsew")
         
         # Card 3: About (Purple)
-        c3 = self.create_dashboard_card(grid_frame, 
+        self.create_dashboard_card(cards_frame, 
                                       "About Platform", 
                                       "Learn more about Test Arena features and updates.", 
                                       self.show_about,
-                                      "#8b5cf6", "ℹ️") # Violet
-        c3.grid(row=0, column=2, padx=0, sticky="nsew")
+                                      "#8b5cf6", "ℹ️").grid(row=1, column=1, padx=(0, 20), pady=(20,0), sticky="nsew")
         
         # Configure Grid Weights so cards expand equally
-        grid_frame.grid_columnconfigure(0, weight=1)
-        grid_frame.grid_columnconfigure(1, weight=1)
-        grid_frame.grid_columnconfigure(2, weight=1)
+        for i in range(3):
+            cards_frame.grid_columnconfigure(i, weight=1)
 
     def logout(self):
-        self.current_user = None
+        self.user = None
         self.show_login_menu()
 
     def create_exam_card(self, parent, exam, command):
@@ -725,11 +729,26 @@ class QuizApp:
             messagebox.showwarning("Warning", "No questions available for this exam.")
             return
             
+        # Shuffle handled by DB SQL RANDOM()
         self.questions = self.questions[:self.current_exam['total_questions']]
         self.user_answers = {}
+        self.question_states = {i: 'unopened' for i in range(len(self.questions))}
         self.current_question_index = 0
         self.start_time = datetime.now()
         
+        self.show_question()
+
+    def jump_to_question(self, index):
+        """Navigate to a specific question index"""
+        # Save current answer if any
+        if hasattr(self, 'var_answer'):
+            self.user_answers[self.current_question_index] = self.var_answer.get()
+            if self.user_answers[self.current_question_index] != "N":
+                self.question_states[self.current_question_index] = 'answered'
+            elif self.question_states[self.current_question_index] != 'answered':
+                 self.question_states[self.current_question_index] = 'unanswered'
+
+        self.current_question_index = index
         self.show_question()
 
     def create_option_card(self, parent, text, value):
@@ -790,86 +809,158 @@ class QuizApp:
         
         if self.current_question_index >= len(self.questions):
             self.finish_quiz()
-            # return # Wait, finish_quiz clears window? Yes.
             return
             
         question = self.questions[self.current_question_index]
         
-        # --- Top Bar (Timer & Progress) ---
-        top_bar = tk.Frame(self.root, bg="white", height=60, padx=30)
-        top_bar.pack(fill=tk.X)
-        top_bar.pack_propagate(False)
+        # Mark current question as 'visited' (unanswered until an option is picked)
+        if self.question_states[self.current_question_index] == 'unopened':
+            self.question_states[self.current_question_index] = 'unanswered'
+            
+        # --- Main Layout: [Nav Grid (Left)] [Question (Center)] ---
+        main_layout = tk.Frame(self.root, bg=self.bg_color)
+        main_layout.pack(fill=tk.BOTH, expand=True)
         
-        # Progress
-        tk.Label(top_bar, text=f"Question {self.current_question_index + 1} of {len(self.questions)}", 
-                font=('Segoe UI', 14, 'bold'), bg="white", fg=self.text_color).pack(side=tk.LEFT)
+        # 1. Left Navigation Sidebar (Grid of Questions)
+        nav_sidebar = tk.Frame(main_layout, bg="white", width=250, highlightbackground="#e2e8f0", highlightthickness=1)
+        nav_sidebar.pack(side=tk.LEFT, fill=tk.Y)
+        nav_sidebar.pack_propagate(False)
+        
+        tk.Label(nav_sidebar, text="Question Navigation", font=('Segoe UI', 12, 'bold'), bg="white", fg=self.secondary_color, pady=20).pack()
+        
+        # Scrollable Grid for many questions
+        nav_canvas = tk.Canvas(nav_sidebar, bg="white", highlightthickness=0)
+        nav_scroll = ttk.Scrollbar(nav_sidebar, orient="vertical", command=nav_canvas.yview)
+        grid_container = tk.Frame(nav_canvas, bg="white")
+        
+        grid_container.bind("<Configure>", lambda e: nav_canvas.configure(scrollregion=nav_canvas.bbox("all")))
+        nav_canvas.create_window((0, 0), window=grid_container, anchor="nw", width=230)
+        nav_canvas.configure(yscrollcommand=nav_scroll.set)
+        
+        nav_canvas.pack(side=tk.LEFT, fill=tk.BOTH, expand=True, padx=10)
+        nav_scroll.pack(side=tk.RIGHT, fill=tk.Y)
+        
+        # Populate Grid
+        cols = 4
+        for i in range(len(self.questions)):
+            r, c = divmod(i, cols)
+            state = self.question_states[i]
+            
+            # Color logic
+            btn_bg = "#f1f5f9" # Unopened/Default
+            btn_fg = self.text_color
+            if i == self.current_question_index:
+                btn_bg = self.primary_color
+                btn_fg = "white"
+            elif state == 'answered':
+                btn_bg = "#10b981" # Green
+                btn_fg = "white"
+            elif state == 'unanswered':
+                btn_bg = "#ef4444" # Red
+                btn_fg = "white"
                 
-        # Subject Badge
-        tk.Label(top_bar, text=question['subject_name'], font=('Segoe UI', 10, 'bold'), 
-                bg="#f1f5f9", fg=self.text_light, padx=10, pady=4).pack(side=tk.LEFT, padx=20)
+            btn = tk.Button(grid_container, text=str(i+1), font=('Segoe UI', 9, 'bold'), 
+                           bg=btn_bg, fg=btn_fg, width=4, bd=0, pady=8, cursor="hand2",
+                           command=lambda idx=i: self.jump_to_question(idx))
+            btn.grid(row=r, column=c, padx=4, pady=4)
+
+        # Legend Area at bottom of sidebar
+        legend = tk.Frame(nav_sidebar, bg="white", pady=15, padx=10)
+        legend.pack(side=tk.BOTTOM, fill=tk.X)
+        for color, label in [("#10b981", "Answered"), ("#ef4444", "Unanswered"), ("#f1f5f9", "Not Viewed")]:
+            row = tk.Frame(legend, bg="white")
+            row.pack(anchor="w", pady=2)
+            tk.Frame(row, bg=color, width=12, height=12).pack(side=tk.LEFT, padx=(0, 10))
+            tk.Label(row, text=label, font=('Segoe UI', 8), bg="white", fg=self.text_light).pack(side=tk.LEFT)
+
+        # 2. Right Side: Question Area
+        q_area = tk.Frame(main_layout, bg=self.bg_color)
+        q_area.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
         
-        # Timer (Right)
-        self.lbl_timer = tk.Label(top_bar, text="", font=('Segoe UI', 14, 'bold'), bg="white", fg=self.accent_color)
+        # Header (Within Question Area)
+        header = tk.Frame(q_area, bg="white", height=60, padx=30)
+        header.pack(fill=tk.X)
+        header.pack_propagate(False)
+        
+        tk.Label(header, text=f"{self.current_exam['exam_name']} - {self.quiz_mode} Mode", font=('Segoe UI', 12, 'bold'), bg="white", fg=self.secondary_color).pack(side=tk.LEFT)
+        
+        # Timer / Practice Info
+        self.lbl_timer = tk.Label(header, text="", font=('Segoe UI', 12, 'bold'), bg="white", fg=self.accent_color)
         self.lbl_timer.pack(side=tk.RIGHT)
-        
         if self.quiz_mode == "Exam":
             self.update_timer()
         else:
-            self.lbl_timer.config(text="Free Practice Mode", fg=self.primary_color)
-            
-        # --- Main Content ---
-        main_content = tk.Frame(self.root, bg=self.bg_color)
-        main_content.pack(fill=tk.BOTH, expand=True, padx=40, pady=20)
+            self.lbl_timer.config(text="Practice Mode", fg="#10b981")
+
+        # Scrollable Question Content (for long questions)
+        q_canvas = tk.Canvas(q_area, bg=self.bg_color, highlightthickness=0)
+        q_scroll = ttk.Scrollbar(q_area, orient="vertical", command=q_canvas.yview)
+        q_container = tk.Frame(q_canvas, bg=self.bg_color, padx=40, pady=30)
         
-        # Question Card
-        q_card = tk.Frame(main_content, bg="white", padx=30, pady=30, highlightbackground="#e2e8f0", highlightthickness=1)
-        q_card.pack(fill=tk.X, pady=(0, 20))
+        q_container.bind("<Configure>", lambda e: q_canvas.configure(scrollregion=q_canvas.bbox("all")))
+        q_canvas.create_window((0, 0), window=q_container, anchor="nw", width=800) # Adjust width
+        q_canvas.configure(yscrollcommand=q_scroll.set)
         
-        tk.Label(q_card, text=question['question_text'], font=('Segoe UI', 16), bg="white", fg=self.secondary_color, wraplength=800, justify="left").pack(anchor="w")
+        q_canvas.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
+        q_scroll.pack(side=tk.RIGHT, fill=tk.Y)
+
+        # Question Metadata (Subject & PYQ Year/Source)
+        meta_frame = tk.Frame(q_container, bg=self.bg_color)
+        meta_frame.pack(fill=tk.X, pady=(0, 15))
         
-        # Options Container
-        self.options_frame = tk.Frame(main_content, bg=self.bg_color)
-        self.options_frame.pack(fill=tk.X)
+        tk.Label(meta_frame, text=question['subject_name'], font=('Segoe UI', 9, 'bold'), 
+                bg="#e0f2fe", fg="#0369a1", padx=10, pady=3).pack(side=tk.LEFT)
         
-        self.var_answer = tk.StringVar(value=self.user_answers.get(question['question_id'], "N"))
+        if question.get('pyq_year'):
+            tk.Label(meta_frame, text=f"{question['pyq_source']} ({question['pyq_year']})", 
+                    font=('Segoe UI', 9, 'italic'), bg=self.bg_color, fg=self.text_light).pack(side=tk.LEFT, padx=15)
+
+        # Question Text
+        tk.Label(q_container, text=question['question_text'], font=('Segoe UI', 16), bg=self.bg_color, 
+                fg=self.secondary_color, wraplength=700, justify="left").pack(anchor="w", pady=(0, 30))
+        
+        # Options
+        self.var_answer = tk.StringVar(value=self.user_answers.get(self.current_question_index, "N"))
         
         for opt, text in [('A', question['option_a']), ('B', question['option_b']), 
                           ('C', question['option_c']), ('D', question['option_d'])]:
-            self.create_option_card(self.options_frame, text, opt) # Use option letter as value
+            self.create_option_card(q_container, text, opt)
             
-        # Solution/Feedback Area (Initially hidden/empty)
-        self.solution_frame = tk.Frame(main_content, bg=self.bg_color, pady=20)
+        # Solution Area
+        self.solution_frame = tk.Frame(q_container, bg=self.bg_color, pady=20)
         self.solution_frame.pack(fill=tk.X)
-            
-        # --- Bottom Navigation ---
-        nav_bar = tk.Frame(self.root, bg="white", height=70, padx=30)
-        nav_bar.pack(fill=tk.X, side=tk.BOTTOM)
-        nav_bar.pack_propagate(False)
+
+        # 3. Bottom Navigation Bar
+        nav_footer = tk.Frame(self.root, bg="white", height=70, padx=30, highlightbackground="#e2e8f0", highlightthickness=1)
+        nav_footer.pack(fill=tk.X, side=tk.BOTTOM)
+        nav_footer.pack_propagate(False)
         
-        # Previous Button (Optional, not impl in logic yet, just Next)
-        # tk.Button(nav_bar, text="Previous", ...).pack(side=tk.LEFT)
+        # Previous Button
+        prev_btn = tk.Button(nav_footer, text="← Previous", font=('Segoe UI', 10), 
+                           bg="white", fg=self.text_color, bd=1, relief="solid", padx=15, pady=8,
+                           state=tk.NORMAL if self.current_question_index > 0 else tk.DISABLED,
+                           command=lambda: self.jump_to_question(self.current_question_index - 1))
+        prev_btn.pack(side=tk.LEFT)
         
-        # Next / Finish Button
-        btn_text = "Finish Quiz" if self.current_question_index == len(self.questions) - 1 else "Next Question →"
-        btn_cmd = self.finish_quiz if self.current_question_index == len(self.questions) - 1 else self.next_question
+        # Submit/Finish (Right)
+        submit_btn = tk.Button(nav_footer, text="Submit Quiz", font=('Segoe UI', 10, 'bold'), 
+                            bg=self.accent_color, fg="white", bd=0, padx=20, pady=10,
+                            command=self.finish_quiz)
+        submit_btn.pack(side=tk.RIGHT)
         
-        # If Free Trial, check answer button
+        # Next Button
+        next_btn = tk.Button(nav_footer, text="Next Question", font=('Segoe UI', 10, 'bold'), 
+                           bg=self.primary_color, fg="white", bd=0, padx=20, pady=10,
+                           command=lambda: self.jump_to_question(self.current_question_index + 1))
+        if self.current_question_index < len(self.questions) - 1:
+            next_btn.pack(side=tk.RIGHT, padx=10)
+        
+        # Check Answer (Only for Practice Mode)
         if self.quiz_mode == "Free Trial":
-             self.check_btn = tk.Button(nav_bar, text="Check Answer", font=('Segoe UI', 11, 'bold'), 
-                      bg=self.primary_color, fg="white", bd=0, padx=20, pady=10, 
-                      command=self.check_answer_trial, cursor="hand2")
-             self.check_btn.pack(side=tk.RIGHT)
-             
-             # Also add a Next button if they want to skip
-             self.skip_btn = tk.Button(nav_bar, text="Skip", font=('Segoe UI', 11), 
-                      bg="white", fg=self.text_color, bd=0, padx=20, 
-                      command=self.next_question, cursor="hand2")
-             self.skip_btn.pack(side=tk.RIGHT, padx=10)
-        else:
-            # Exam Mode
-            tk.Button(nav_bar, text=btn_text, font=('Segoe UI', 11, 'bold'), 
-                     bg=self.secondary_color, fg="white", bd=0, padx=25, pady=10, 
-                     command=self.next_question, cursor="hand2").pack(side=tk.RIGHT)
+            self.check_btn = tk.Button(nav_footer, text="Check Answer", font=('Segoe UI', 10, 'bold'), 
+                                     bg="#10b981", fg="white", bd=0, padx=20, pady=10, 
+                                     command=self.check_answer_trial)
+            self.check_btn.pack(side=tk.RIGHT, padx=10)
 
     def update_timer(self):
         if self.quiz_mode != "Exam":
@@ -934,18 +1025,15 @@ class QuizApp:
         tk.Label(card, text=sol_text, font=('Segoe UI', 11), bg=bg_color, fg=text_color, justify="left", wraplength=700).pack(anchor="w")
             
         # Save Answer
-        self.user_answers[question['question_id']] = selected
+        self.user_answers[self.current_question_index] = selected
+        if selected != "N":
+            self.question_states[self.current_question_index] = 'answered'
         
         # Change Button to Next
-        self.check_btn.configure(text="Next Question →", command=self.next_question, bg=self.secondary_color)
-        self.skip_btn.pack_forget() # Hide skip button since we are moving to next anyway
+        self.check_btn.configure(text="Next Question →", command=lambda: self.jump_to_question(self.current_question_index + 1), bg=self.secondary_color)
 
     def next_question(self):
-        selected = self.var_answer.get()
-        question = self.questions[self.current_question_index]
-        self.user_answers[question['question_id']] = selected
-        self.current_question_index += 1
-        self.show_question()
+        self.jump_to_question(self.current_question_index + 1)
 
     def create_stat_card(self, parent, title, value, icon, color):
         """Create a small statistic card for results"""
@@ -963,14 +1051,18 @@ class QuizApp:
         return card
 
     def finish_quiz(self):
+        # Save last question answer
+        if hasattr(self, 'var_answer'):
+            self.user_answers[self.current_question_index] = self.var_answer.get()
+
         self.clear_window()
         
         correct = 0
         wrong = 0
         unanswered = 0
         
-        for question in self.questions:
-            answer = self.user_answers.get(question['question_id'], 'N')
+        for i, question in enumerate(self.questions):
+            answer = self.user_answers.get(i, 'N')
             if answer == 'N':
                 unanswered += 1
             elif answer == question['correct_option']:
@@ -984,8 +1076,8 @@ class QuizApp:
         percentage = int((correct / total_questions) * 100) if total_questions > 0 else 0
         
         # Save Score
-        self.db.save_score(
-            self.current_user['user_id'],
+        score_id = self.db.save_score(
+            self.user['user_id'],
             self.current_exam['exam_id'],
             self.quiz_mode,
             total_marks,
@@ -994,6 +1086,12 @@ class QuizApp:
             unanswered,
             time_taken
         )
+        
+        # Save detailed answers
+        for i, question in enumerate(self.questions):
+            ans = self.user_answers.get(i, 'N')
+            if ans != 'N':
+                self.db.save_user_answer(score_id, question['question_id'], ans, ans == question['correct_option'])
         
         # --- UI Design ---
         
@@ -1063,87 +1161,112 @@ class QuizApp:
                  bg="white", fg=self.text_color, bd=0, padx=30, pady=12, 
                  command=lambda: self.start_quiz(self.quiz_mode), cursor="hand2").pack(side=tk.RIGHT, padx=20)
 
-    def show_scores(self):
+    def show_history(self):
         self.clear_window()
-        
-        # Header (Consistent Top Bar)
+        # Header
         header = tk.Frame(self.root, bg="white", height=80, padx=40)
         header.pack(fill=tk.X)
         header.pack_propagate(False)
-        
-        # Back Button
         tk.Button(header, text="← Back", font=('Segoe UI', 11), bg="white", fg=self.text_light, bd=0, cursor="hand2", 
                  command=self.show_main_menu).pack(side=tk.LEFT)
+        tk.Label(header, text="Attempt History", font=('Segoe UI', 20, 'bold'), bg="white", fg=self.secondary_color).pack(side=tk.LEFT, padx=30)
         
-        # Title
-        tk.Label(header, text="Your Performance History", font=('Segoe UI', 20, 'bold'), bg="white", fg=self.secondary_color).pack(side=tk.LEFT, padx=30)
-        
-        # Main Content Area
         content = tk.Frame(self.root, bg=self.bg_color)
         content.pack(fill=tk.BOTH, expand=True, padx=40, pady=40)
         
-        scores = self.db.get_user_scores(self.current_user['user_id'])
-        
-        # --- Analytics Summary Frame ---
-        summary_frame = tk.Frame(content, bg=self.bg_color)
-        summary_frame.pack(fill=tk.X, pady=(0, 30))
-        
-        # Calculate Stats
-        total_quizzes = len(scores)
-        best_score = max([int(s['total_marks']) for s in scores]) if scores else 0
-        avg_score = int(sum([int(s['total_marks']) for s in scores]) / total_quizzes) if total_quizzes > 0 else 0
-        
-        # Reuse create_stat_card logic but customize slightly for here
-        def create_mini_card(parent, title, value, color):
-            card = tk.Frame(parent, bg="white", padx=20, pady=15, highlightbackground="#e2e8f0", highlightthickness=1)
-            tk.Label(card, text=value, font=('Segoe UI', 20, 'bold'), bg="white", fg=color).pack(anchor="w")
-            tk.Label(card, text=title, font=('Segoe UI', 10), bg="white", fg=self.text_light).pack(anchor="w")
-            return card
-            
-        c1 = create_mini_card(summary_frame, "Total Quizzes", str(total_quizzes), self.primary_color)
-        c1.grid(row=0, column=0, padx=(0, 20), sticky="nsew")
-        
-        c2 = create_mini_card(summary_frame, "Best Score", str(best_score), "#10b981")
-        c2.grid(row=0, column=1, padx=(0, 20), sticky="nsew")
-        
-        c3 = create_mini_card(summary_frame, "Average Score", str(avg_score), "#f59e0b")
-        c3.grid(row=0, column=2, padx=0, sticky="nsew")
-        
-        summary_frame.grid_columnconfigure(0, weight=1)
-        summary_frame.grid_columnconfigure(1, weight=1)
-        summary_frame.grid_columnconfigure(2, weight=1)
+        scores = self.db.get_user_scores(self.user['user_id'])
+        if not scores:
+            tk.Label(content, text="No quiz history found.", font=('Segoe UI', 14), bg=self.bg_color, fg=self.text_light).pack(pady=50)
+            return
 
-        # Styled Card for Table
         card = tk.Frame(content, bg="white", padx=20, pady=20, highlightbackground="#e2e8f0", highlightthickness=1)
         card.pack(fill=tk.BOTH, expand=True)
-        
-        tk.Label(card, text="Recent Activity", font=('Segoe UI', 14, 'bold'), bg="white", fg=self.secondary_color).pack(anchor="w", pady=(0, 15))
-        
-        if not scores:
-            # Show empty state message if needed, but treeview handles empty rows fine.
-            pass
-            
-        for score in scores:
-            # Safe Date Formatting
-            raw_date = score['attempt_date']
-            if isinstance(raw_date, str):
-                # Try simple truncation if it's already a string "2023-01-01 12:00:00" -> "2023-01-01"
-                # Or just use it as is if readable
-                date_str = raw_date.split('.')[0] # Remove microseconds if present
-            elif hasattr(raw_date, 'strftime'):
-                date_str = raw_date.strftime('%Y-%m-%d %H:%M')
-            else:
-                date_str = str(raw_date)
+        columns = ("Exam", "Mode", "Attempt", "Score", "Date")
+        tree = ttk.Treeview(card, columns=columns, show='headings', height=15)
+        for col in columns:
+            tree.heading(col, text=col)
+            tree.column(col, anchor="center")
+        tree.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
+        scroll = ttk.Scrollbar(card, orient="vertical", command=tree.yview)
+        tree.configure(yscrollcommand=scroll.set)
+        scroll.pack(side=tk.RIGHT, fill=tk.Y)
+        for s in scores:
+            tree.insert("", tk.END, values=(s['exam_name'], s['mode'], s['attempt_number'], f"{s['total_marks']}", s['attempt_date']))
 
-            mode_tag = score['mode'] # Can use this for tagging rows if we want colors
+    def show_analytics(self):
+        self.clear_window()
+        header = tk.Frame(self.root, bg="white", height=80, padx=40)
+        header.pack(fill=tk.X)
+        header.pack_propagate(False)
+        tk.Button(header, text="← Back", font=('Segoe UI', 11), bg="white", fg=self.text_light, bd=0, cursor="hand2", 
+                 command=self.show_main_menu).pack(side=tk.LEFT)
+        tk.Label(header, text="Performance Analytics", font=('Segoe UI', 20, 'bold'), bg="white", fg=self.secondary_color).pack(side=tk.LEFT, padx=30)
+        
+        content = tk.Frame(self.root, bg=self.bg_color)
+        content.pack(fill=tk.BOTH, expand=True, padx=40, pady=40)
+        stats = self.db.get_subject_performance(self.user['user_id'])
+        
+        if not stats:
+            tk.Label(content, text="Take some quizzes to see your subject-wise performance analysis!", 
+                    font=('Segoe UI', 14), bg=self.bg_color, fg=self.text_light).pack(pady=50)
+            return
+
+        dash = tk.Frame(content, bg=self.bg_color)
+        dash.pack(fill=tk.BOTH, expand=True)
+        
+        def create_stat_section(parent, title, data, color):
+            frame = tk.LabelFrame(parent, text=f" {title} ", font=('Segoe UI', 12, 'bold'), bg="white", fg=color, padx=20, pady=20)
+            frame.pack(side=tk.LEFT, fill=tk.BOTH, expand=True, padx=10)
+            for item in data:
+                row = tk.Frame(frame, bg="white", pady=10)
+                row.pack(fill=tk.X)
+                tk.Label(row, text=item['subject_name'], font=('Segoe UI', 11, 'bold'), bg="white", fg=self.text_color).pack(side=tk.LEFT)
+                tk.Label(row, text=f"{item['accuracy']}%", font=('Segoe UI', 11, 'bold'), bg="white", fg=color).pack(side=tk.RIGHT)
+                pb = tk.Frame(frame, bg="#e2e8f0", height=8)
+                pb.pack(fill=tk.X, pady=(0, 15))
+                tk.Frame(pb, bg=color, height=8, width=int(item['accuracy']*2)).pack(side=tk.LEFT)
+
+        create_stat_section(dash, "Strong Subjects (>=75%)", [s for s in stats if s['accuracy'] >= 75], "#10b981")
+        create_stat_section(dash, "Needs Improvement (<50%)", [s for s in stats if s['accuracy'] < 50], "#ef4444")
+
+    def show_db_explorer(self):
+        self.clear_window()
+        header = tk.Frame(self.root, bg="white", height=80, padx=40)
+        header.pack(fill=tk.X)
+        header.pack_propagate(False)
+        tk.Button(header, text="← Back", font=('Segoe UI', 11), bg="white", fg=self.text_light, bd=0, cursor="hand2", 
+                 command=self.show_main_menu).pack(side=tk.LEFT)
+        tk.Label(header, text="DBMS Explorer", font=('Segoe UI', 20, 'bold'), bg="white", fg=self.secondary_color).pack(side=tk.LEFT, padx=30)
+        
+        main_f = tk.Frame(self.root, bg=self.bg_color)
+        main_f.pack(fill=tk.BOTH, expand=True)
+        sb = tk.Frame(main_f, bg="white", width=220, highlightthickness=1, highlightbackground="#e2e8f0")
+        sb.pack(side=tk.LEFT, fill=tk.Y)
+        sb.pack_propagate(False)
+        
+        da = tk.Frame(main_f, bg=self.bg_color, padx=30, pady=30)
+        da.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
+
+        def load_tbl(n):
+            for w in da.winfo_children(): w.destroy()
+            info = self.db.get_table_info(n)
+            data = self.db.get_table_data(n)
+            tk.Label(da, text=f"Table: {n}", font=('Segoe UI', 14, 'bold'), bg=self.bg_color).pack(anchor="w")
             
-            tree.insert("", tk.END, values=(
-                score['exam_name'],
-                score['mode'],
-                f"#{score['attempt_number']}",
-                f"{score['total_marks']}", #  / {score['total_questions']} if available, but query might not join strict count easily
-                date_str
-            ))
+            tree_f = tk.Frame(da, bg="white", pady=10)
+            tree_f.pack(fill=tk.BOTH, expand=True)
+            cols = [c['name'] for c in info]
+            tr = ttk.Treeview(tree_f, columns=cols, show='headings')
+            for c in cols: tr.heading(c, text=c); tr.column(c, width=80)
+            for r in data: tr.insert("", tk.END, values=[r[c] for c in cols])
+            tr.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
+            sc = ttk.Scrollbar(tree_f, orient="vertical", command=tr.yview)
+            tr.configure(yscrollcommand=sc.set); sc.pack(side=tk.RIGHT, fill=tk.Y)
+
+        tk.Label(sb, text="Tables", font=('Segoe UI', 10, 'bold'), bg="white", pady=10).pack()
+        for t in self.db.get_all_tables():
+            tk.Button(sb, text=t['name'], font=('Segoe UI', 10), bg="white", bd=0, padx=20, pady=8, anchor="w",
+                     cursor="hand2", command=lambda n=t['name']: load_tbl(n)).pack(fill=tk.X)
 
     def show_about(self):
         self.clear_window()

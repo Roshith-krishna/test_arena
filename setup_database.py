@@ -64,6 +64,8 @@ def setup():
             option_d TEXT NOT NULL,
             correct_option CHAR(1) NOT NULL,
             solution TEXT,
+            pyq_year INT,
+            pyq_source VARCHAR(100),
             FOREIGN KEY (exam_id) REFERENCES Exam(exam_id),
             FOREIGN KEY (subject_id) REFERENCES Subject(subject_id)
         )

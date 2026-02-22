@@ -1,216 +1,79 @@
-# Test_Arena
-TEST ARENA - Quiz Application
-A comprehensive quiz application for competitive exam preparation (PSC, UPSC, KEAM, NEET, JEE) built with Python and MySQL.
-Features
+# TEST ARENA 🚀
 
-User Authentication: Secure login and signup system with password hashing
-Multiple Exams: Support for PSC, UPSC, KEAM, NEET, and JEE
-Two Quiz Modes:
+**Test Arena** is a robust, feature-rich quiz application designed for competitive exam preparation. It empowers students with authentic Previous Year Questions (PYQs), real-time performance analytics, and a powerful study interface.
 
-Exam Mode: Timed tests with no immediate feedback (realistic exam experience)
-Free Trial Mode: Practice mode with instant feedback and solutions
+---
 
+## ✨ Key Features
 
-Subject-wise Questions: Questions organized by subject areas
-Score Tracking: Complete history of all attempts with best scores
-Database-driven: All data stored securely in MySQL database
+### 1. Massive Authentic Question Bank
+- **250+ Authentic PYQs**: Sourced from real exams for **PSC, UPSC, KEAM, NEET, and JEE**.
+- **Exam Metadata**: Every question displays its source year and exam (e.g., *JEE Main 2024*).
+- **Rich Solutions**: Detailed explanations provided for every question in Practice Mode.
 
-Technology Stack
+### 2. Advanced Quiz Interface
+- **Non-Linear Navigation**: A dedicated sidebar grid allows you to jump between any question instantly.
+- **Dynamic Status Tracking**: Real-time visual indicators for *Answered*, *Unanswered*, and *Not Viewed* questions.
+- **Multiple Modes**:
+    - **Exam Mode**: A timed, focused environment simulating real exam conditions.
+    - **Practice Mode**: Zero-pressure learning with immediate feedback and solutions.
 
-Language: Python 3.x
-Database: MySQL 8.0+
-Libraries: mysql-connector-python
+### 3. Performance Analytics Dashboard
+- **Subject Insights**: Automatically identifies your **Strongest** and **Weakest** subjects based on accuracy.
+- **Attempt History**: detailed logs of all your past quiz attempts, scores, and time taken.
+- **Progress Tracking**: See your improvement over time across different exam categories.
 
-Database Schema
-Tables:
+### 4. DBMS Explorer (Project Showcase)
+- **Interactive Schema Viewer**: Inspect all database tables, columns, and data types from within the app.
+- **Live Data Inspector**: Browse the raw database rows in a clean, interactive table view.
 
-User - Stores user account information
-Exam - Contains exam details (name, duration, question count)
-Subject - Subject information for each exam
-Question - Quiz questions with options and solutions
-Score - User attempt history and scores
-UserAnswer - Optional detailed answer tracking
+---
 
-Installation
-Prerequisites
+## 🛠️ Technology Stack
+- **Language**: Python 3.x
+- **UI Framework**: Tkinter (with Segoe UI modern styling)
+- **Database**: SQLite3 (No external server required!)
+- **Security**: SHA-256 Password Hashing
 
-Python 3.7 or higher
-MySQL Server 8.0 or higher
-pip (Python package manager)
+---
 
-Step 1: Install Required Python Packages
-bashpip install mysql-connector-python
-Step 2: Set Up MySQL Database
+## 🚀 Getting Started
 
-Start MySQL server
-Login to MySQL:
+### 1. Installation
+Clone the repository and install the minimal requirements:
+```bash
+pip install -r requirements.txt
+```
 
-bashmysql -u root -p
+### 2. Initialization
+The repository includes a pre-populated `test_arena.db` with 250+ questions. However, if you wish to reset or rebuild the database:
+```bash
+# Optional: Re-create tables and initial schema
+python setup_database.py
 
-Create the database and tables:
+# Optional: Re-populate 250+ authentic questions
+python add_questions.py
+```
 
-bashmysql -u root -p < database_schema.sql
-Or manually run the SQL commands from database_schema.sql
-Step 3: Configure Database Connection
-Edit database.py and update the database credentials:
-pythonself.host = 'localhost'
-self.database = 'test_arena'
-self.user = 'root'          # Your MySQL username
-self.password = 'your_password'  # Your MySQL password
-Step 4: Add More Questions (Optional)
-Run the question insertion script:
-bashpython add_questions.py
-This will create additional_questions.sql. Run it in MySQL:
-bashmysql -u root -p test_arena < additional_questions.sql
-Running the Application
-bashpython main.py
-Usage Guide
-First Time User
+### 3. Run the App
+Launch the application:
+```bash
+python main.py
+```
 
-Sign Up
+---
 
-Choose option 2 from the login menu
-Enter your full name, username, and password
-Optionally provide email and phone number
+## 📁 Project Structure
+- `main.py`: Main GUI application and view logic.
+- `database.py`: Database management and analytical query layer.
+- `questions_bank.py`: The massive library of 250+ PYQs.
+- `setup_database.py`: Schema initialization script.
+- `add_questions.py`: Data population engine.
+- `database_schema.sql`: SQL reference for the database structure.
 
+---
 
-Login
+## 📄 License
+This project is for educational and competitive examination preparation purposes. 
 
-Use your username and password to login
-
-
-Start Quiz
-
-Select from available exams (PSC, UPSC, KEAM, NEET, JEE)
-Choose mode:
-
-Exam Mode: Complete exam with time limit, results shown at end
-Free Trial: Practice with immediate feedback after each question
-
-
-
-
-View Scores
-
-See all your previous attempts
-View best scores for each exam
-
-
-
-Exam Mode
-
-Fixed time limit (varies by exam)
-100 questions per exam
-No indication of correct/wrong during exam
-Final score displayed at the end
-Score includes: correct answers, wrong answers, unanswered questions
-
-Free Trial Mode
-
-Practice without time pressure
-Immediate feedback after each answer
-Solution/explanation shown for each question
-Still tracks score and time
-
-Project Structure
-test-arena/
-│
-├── main.py                 # Main application file
-├── database.py             # Database connection and operations
-├── database_schema.sql     # Database creation script
-├── add_questions.py        # Script to generate more questions
-├── additional_questions.sql # Additional sample questions
-└── README.md              # This file
-Database ER Diagram (Conceptual)
-User (1) ----< (M) Score (M) >---- (1) Exam
-                     |
-                     | (1)
-                     |
-                    (M)
-                UserAnswer (M) >---- (1) Question (M) >---- (1) Subject
-                                                |
-                                                | (M)
-                                                |
-                                               (1)
-                                              Exam
-Key Relationships
-
-One User can have multiple Scores
-One Exam can have multiple Scores
-One Exam has multiple Subjects
-One Subject has multiple Questions
-One Score can have multiple UserAnswers
-One Question can have multiple UserAnswers
-
-Adding Your Own Questions
-You can add questions directly to the database:
-sqlINSERT INTO Question (exam_id, subject_id, question_text, option_a, option_b, 
-                     option_c, option_d, correct_option, solution) 
-VALUES (
-    1,  -- exam_id (1=PSC, 2=UPSC, 3=KEAM, 4=NEET, 5=JEE)
-    1,  -- subject_id (check Subject table for IDs)
-    'Your question text?',
-    'Option A',
-    'Option B',
-    'Option C',
-    'Option D',
-    'B',  -- Correct option (A/B/C/D)
-    'Explanation of the answer'
-);
-Security Features
-
-Passwords are hashed using SHA-256
-SQL injection prevention through parameterized queries
-Username uniqueness validation
-
-Future Enhancements
-
- GUI using Tkinter or PyQt
- Question difficulty levels
- Performance analytics and graphs
- Export scores to PDF
- Admin panel for question management
- Negative marking option
- Question bookmarking
- Review answers after exam
- Leaderboard system
-
-Troubleshooting
-Common Issues
-
-Database Connection Error
-
-Ensure MySQL server is running
-Check username and password in database.py
-Verify database name is correct
-
-
-No Questions Available
-
-Run database_schema.sql to create sample questions
-Add more questions using add_questions.py
-
-
-Module Not Found Error
-
-Install required packages: pip install mysql-connector-python
-
-
-
-Contributing
-This is a DBMS project. Feel free to fork and enhance!
-To Contribute:
-
-Add more questions to different exams
-Improve the UI/UX
-Add new features
-Fix bugs
-
-License
-This project is created for educational purposes as a DBMS project.
-Contact
-For issues or questions, please create an issue in the repository.
-
-Version: 1.0
-Created: 2025
-Project Type: DBMS Academic Project
+**Version**: 2.0 (Enhanced Edition)

@@ -106,10 +106,6 @@ class Database:
             WHERE q.exam_id = %s
             ORDER BY RANDOM()
         """
-        # Note: RAND() in MySQL is RANDOM() in SQLite.
-        # I need to handle this query specifically since replace('%s', '?') won't catch RAND()
-        query = query.replace('RAND()', 'RANDOM()')
-        
         return self.execute_query(query, (exam_id,), fetch=True)
     
     def get_subjects_by_exam(self, exam_id):
@@ -171,4 +167,45 @@ class Database:
             VALUES (%s, %s, %s, %s)
         """
         return self.execute_query(query, (score_id, question_id, selected_option, is_correct))
+
+    # Analytics Methods
+    def get_subject_performance(self, user_id):
+        """Get performance statistics by subject"""
+        query = """
+            SELECT 
+                s.subject_name,
+                COUNT(ua.answer_id) as total_attempted,
+                SUM(CASE WHEN ua.is_correct = 1 THEN 1 ELSE 0 END) as correct_count,
+                ROUND(CAST(SUM(CASE WHEN ua.is_correct = 1 THEN 1 ELSE 0 END) AS FLOAT) / COUNT(ua.answer_id) * 100, 2) as accuracy
+            FROM UserAnswer ua
+            JOIN Question q ON ua.question_id = q.question_id
+            JOIN Subject s ON q.subject_id = s.subject_id
+            JOIN Score sc ON ua.score_id = sc.score_id
+            WHERE sc.user_id = %s
+            GROUP BY s.subject_id, s.subject_name
+            HAVING total_attempted > 0
+            ORDER BY accuracy DESC
+        """
+        return self.execute_query(query, (user_id,), fetch=True)
+
+    # Database Explorer Methods (DBMS Showcase)
+    def get_all_tables(self):
+        """Get all tables in the database"""
+        query = "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'"
+        return self.execute_query(query, fetch=True)
+
+    def get_table_info(self, table_name):
+        """Get columns/attributes of a table"""
+        # PRAGMA doesn't work well with parameters, so we sanitize and use directly
+        if not table_name.isalnum() and '_' not in table_name:
+            return None
+        query = f"PRAGMA table_info({table_name})"
+        return self.execute_query(query, fetch=True)
+
+    def get_table_data(self, table_name, limit=100):
+        """Get data from a table"""
+        if not table_name.isalnum() and '_' not in table_name:
+            return None
+        query = f"SELECT * FROM {table_name} LIMIT {limit}"
+        return self.execute_query(query, fetch=True)
 
