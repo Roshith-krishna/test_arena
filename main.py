@@ -9,6 +9,7 @@ from database import Database
 
 class QuizApp:
     def __init__(self):
+        # Initialize database connection object at app startup
         self.db = Database()
         self.root = tk.Tk()
         self.root.title("TEST ARENA")
@@ -164,12 +165,14 @@ class QuizApp:
 
     def start(self):
         """Start the application"""
+        # Attempt to establish database connection when app starts
         if not self.db.connect():
             messagebox.showerror("Database Error", "Failed to connect to database.\nPlease check your configuration.")
             return
         
         self.show_login_menu()
         self.root.mainloop()
+        # Close database connection when app is closed
         self.db.disconnect()
 
     def show_login_menu(self):
@@ -243,7 +246,8 @@ class QuizApp:
             if not username or not password:
                 messagebox.showerror("Error", "Please enter both username and password.")
                 return
-                
+            
+            # Query database to verify user credentials (authenticate user)
             user = self.db.verify_user(username, password)
             if user:
                 self.user = user
@@ -353,7 +357,8 @@ class QuizApp:
             if not name or not username or not password:
                 messagebox.showerror("Error", "Please fill in required fields.")
                 return
-                
+            
+            # Check if username already exists in database
             if self.db.check_username_exists(username):
                 messagebox.showerror("Error", "Username already exists!")
                 return
@@ -361,7 +366,8 @@ class QuizApp:
             if password != confirm:
                 messagebox.showerror("Error", "Passwords do not match!")
                 return
-                
+            
+            # INSERT new user record into database with encrypted password
             if self.db.create_user(name, username, password, email, phone):
                 messagebox.showinfo("Success", "Account created! Please login.")
                 self.show_login()
@@ -616,6 +622,7 @@ class QuizApp:
         canvas.pack(side="left", fill="both", expand=True)
         scrollbar.pack(side="right", fill="y")
         
+        # Fetch all available exams from database to display as options
         exams = self.db.get_all_exams()
         
         if not exams:
@@ -723,6 +730,7 @@ class QuizApp:
 
     def start_quiz(self, mode):
         self.quiz_mode = mode
+        # Fetch all questions for selected exam from database, shuffled via ORDER BY RANDOM()
         self.questions = self.db.get_questions_by_exam(self.current_exam['exam_id'])
         
         if not self.questions:
@@ -1075,7 +1083,7 @@ class QuizApp:
         time_taken = int((datetime.now() - self.start_time).total_seconds() / 60)
         percentage = int((correct / total_questions) * 100) if total_questions > 0 else 0
         
-        # Save Score
+        # INSERT quiz result/score record into Score table - records attempt number, time taken, and performance metrics
         score_id = self.db.save_score(
             self.user['user_id'],
             self.current_exam['exam_id'],
@@ -1087,7 +1095,7 @@ class QuizApp:
             time_taken
         )
         
-        # Save detailed answers
+        # Save detailed answers - INSERT individual user's answer for each question into UserAnswer table for analytics
         for i, question in enumerate(self.questions):
             ans = self.user_answers.get(i, 'N')
             if ans != 'N':
@@ -1174,6 +1182,7 @@ class QuizApp:
         content = tk.Frame(self.root, bg=self.bg_color)
         content.pack(fill=tk.BOTH, expand=True, padx=40, pady=40)
         
+        # Fetch all quiz attempts/scores for the current user from database
         scores = self.db.get_user_scores(self.user['user_id'])
         if not scores:
             tk.Label(content, text="No quiz history found.", font=('Segoe UI', 14), bg=self.bg_color, fg=self.text_light).pack(pady=50)
@@ -1204,6 +1213,7 @@ class QuizApp:
         
         content = tk.Frame(self.root, bg=self.bg_color)
         content.pack(fill=tk.BOTH, expand=True, padx=40, pady=40)
+        # Fetch performance analytics - subject-wise accuracy and attempt statistics from database
         stats = self.db.get_subject_performance(self.user['user_id'])
         
         if not stats:
@@ -1249,6 +1259,7 @@ class QuizApp:
 
         def load_tbl(n):
             for w in da.winfo_children(): w.destroy()
+            # Fetch table schema (column definitions) and actual data from database for DBMS exploration
             info = self.db.get_table_info(n)
             data = self.db.get_table_data(n)
             tk.Label(da, text=f"Table: {n}", font=('Segoe UI', 14, 'bold'), bg=self.bg_color).pack(anchor="w")
@@ -1264,6 +1275,7 @@ class QuizApp:
             tr.configure(yscrollcommand=sc.set); sc.pack(side=tk.RIGHT, fill=tk.Y)
 
         tk.Label(sb, text="Tables", font=('Segoe UI', 10, 'bold'), bg="white", pady=10).pack()
+        # Retrieve list of all database tables from sqlite_master (system catalog)
         for t in self.db.get_all_tables():
             tk.Button(sb, text=t['name'], font=('Segoe UI', 10), bg="white", bd=0, padx=20, pady=8, anchor="w",
                      cursor="hand2", command=lambda n=t['name']: load_tbl(n)).pack(fill=tk.X)

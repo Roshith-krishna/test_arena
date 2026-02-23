@@ -7,19 +7,20 @@ def setup():
     
     db = Database()
     
-    # SQLite creates the file automatically if it doesn't exist when connecting
+    # Check if database file already exists
     if os.path.exists(db.database):
         print(f"Database file '{db.database}' already exists.")
     
+    # Create direct SQLite connection for initial table creation and setup
     conn = sqlite3.connect(db.database)
     cursor = conn.cursor()
     
-    # Enable foreign keys
+    # Enable foreign key constraints to ensure referential integrity
     cursor.execute("PRAGMA foreign_keys = ON;")
     
     try:
         # Create Tables
-        # User Table
+        # User Table - stores user account information with credentials
         cursor.execute("""
         CREATE TABLE IF NOT EXISTS User (
             user_id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -31,7 +32,7 @@ def setup():
         )
         """)
         
-        # Exam Table
+        # Exam Table - defines available competitive exams
         cursor.execute("""
         CREATE TABLE IF NOT EXISTS Exam (
             exam_id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -41,7 +42,7 @@ def setup():
         )
         """)
         
-        # Subject Table
+        # Subject Table - categorizes exams by subject areas
         cursor.execute("""
         CREATE TABLE IF NOT EXISTS Subject (
             subject_id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -51,7 +52,7 @@ def setup():
         )
         """)
         
-        # Question Table
+        # Question Table - stores all quiz questions with options and answers
         cursor.execute("""
         CREATE TABLE IF NOT EXISTS Question (
             question_id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -71,7 +72,7 @@ def setup():
         )
         """)
         
-        # Score Table
+        # Score Table - records user quiz attempts with performance metrics
         cursor.execute("""
         CREATE TABLE IF NOT EXISTS Score (
             score_id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -90,7 +91,7 @@ def setup():
         )
         """)
         
-        # UserAnswer Table
+        # UserAnswer Table - stores individual question responses for detailed analytics
         cursor.execute("""
         CREATE TABLE IF NOT EXISTS UserAnswer (
             answer_id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -106,10 +107,11 @@ def setup():
         print("Tables created successfully.")
             
         # Insert Initial Data (Exams and Subjects)
+        # Check if Exam table is empty to avoid duplicate inserts
         cursor.execute("SELECT COUNT(*) FROM Exam")
         if cursor.fetchone()[0] == 0:
             print("Inserting initial Exam and Subject data...")
-            # Exams: ID, Name, Duration, Total Qs
+            # Exams: ID, Name, Duration (minutes), Total Questions
             exams = [
                 (1, 'PSC', 60, 100), 
                 (2, 'UPSC', 120, 100), 
@@ -117,9 +119,10 @@ def setup():
                 (4, 'NEET', 180, 180), 
                 (5, 'JEE', 180, 90)
             ]
+            # Bulk INSERT exam records into Exam table
             cursor.executemany("INSERT INTO Exam (exam_id, exam_name, duration_minutes, total_questions) VALUES (?, ?, ?, ?)", exams)
             
-            # Subjects: ID, Name, ExamID
+            # Subjects: ID, Name, ExamID - represents subject areas for each exam
             subjects = [
                 (1, 'General Knowledge', 1), (2, 'English', 1), (3, 'Mathematics', 1), 
                 (4, 'Mathematics', 3), (5, 'Physics', 3), (6, 'Chemistry', 3), 
@@ -127,14 +130,17 @@ def setup():
                 (8, 'Physics', 4), (9, 'Chemistry', 4), (10, 'Biology', 4), 
                 (11, 'Mathematics', 5), (12, 'Physics', 5), (13, 'Chemistry', 5)
             ]
+            # Bulk INSERT subject records, with FOREIGN KEY references to Exam table
             cursor.executemany("INSERT INTO Subject (subject_id, subject_name, exam_id) VALUES (?, ?, ?)", subjects)
             
+        # COMMIT all database changes to persist to disk
         conn.commit()
         print("Setup completed! You can now run 'add_questions.py' to populate questions.")
         
     except sqlite3.Error as err:
         print(f"Error: {err}")
     finally:
+        # Close the direct database connection after setup is complete
         conn.close()
 
 if __name__ == "__main__":
